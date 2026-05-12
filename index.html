@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>賽車中班</title>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;900&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #1a1a2e; --surface: #16213e; --card: #0f3460;
+      --text: #eaeaea; --accent: #e94560; --yellow: #FFD60A;
+    }
+    html, body {
+      height: 100%; overflow: hidden;
+      background: var(--bg); color: var(--text);
+      font-family: 'Nunito', sans-serif;
+      touch-action: none; user-select: none;
+    }
+    #app {
+      display: flex; flex-direction: column;
+      height: 100dvh; max-width: 430px;
+      margin: 0 auto; position: relative;
+    }
+
+    /* HUD */
+    #hud {
+      display: flex; align-items: center;
+      justify-content: space-between;
+      padding: 10px 16px 8px;
+      background: var(--surface);
+      border-bottom: 2px solid #ffffff10;
+      flex-shrink: 0;
+    }
+    #hud .stat { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+    #hud .label { font-size: 10px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; opacity: .5; }
+    #hud .value { font-size: 26px; font-weight: 900; line-height: 1; }
+    #mistakesDisplay { display: flex; gap: 5px; }
+    .heart { font-size: 22px; }
+    .heart.lost { filter: grayscale(1); opacity: .3; }
+
+    /* Question bar */
+    #questionBar {
+      background: var(--card);
+      border-bottom: 2px solid #ffffff10;
+      padding: 10px 12px 8px;
+      flex-shrink: 0;
+    }
+    #questionTop {
+      display: flex; align-items: center;
+      justify-content: center; gap: 10px;
+      margin-bottom: 6px;
+    }
+    .fruit-group {
+      display: flex; flex-direction: column;
+      align-items: center; gap: 2px;
+    }
+    .fruit-icons {
+      font-size: 22px; letter-spacing: 2px; line-height: 1.2;
+      min-height: 28px;
+    }
+    .fruit-count {
+      font-size: 13px; font-weight: 900; opacity: .7;
+    }
+    .plus-sign {
+      font-size: 26px; font-weight: 900; color: var(--yellow);
+      margin: 0 4px;
+    }
+    #questionBottom {
+      display: flex; align-items: center;
+      justify-content: space-between; gap: 8px;
+    }
+    #questionText {
+      font-size: 15px; font-weight: 900;
+      color: var(--yellow); flex: 1; text-align: center;
+    }
+    #speakBtn {
+      background: var(--accent); color: #fff; border: none;
+      border-radius: 12px; padding: 5px 12px;
+      font-family: 'Nunito', sans-serif;
+      font-size: 13px; font-weight: 900; cursor: pointer;
+      transition: transform .15s; flex-shrink: 0;
+    }
+    #speakBtn:active { transform: scale(.93); }
+
+    /* Keyboard hint */
+    #keyHint {
+      display: flex; align-items: center; justify-content: center;
+      gap: 8px; padding: 4px 0;
+      background: #0a0a1a; font-size: 12px; opacity: .5; flex-shrink: 0;
+    }
+
+    /* Canvas */
+    #canvasWrap { flex: 1; position: relative; overflow: hidden; }
+    canvas { display: block; width: 100%; height: 100%; }
+
+    /* Overlay */
+    #overlay {
+      position: absolute; inset: 0; background: #0009;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 18px; backdrop-filter: blur(6px); z-index: 10;
+    }
+    #overlay h2 { font-size: 34px; font-weight: 900; text-align: center; line-height: 1.2; }
+    .big-score { font-size: 72px; font-weight: 900; color: var(--yellow); line-height: 1; }
+    .sub { font-size: 15px; opacity: .6; text-align: center; line-height: 1.6; }
+    #howto {
+      background: #ffffff0f; border: 1px solid #ffffff18;
+      border-radius: 16px; padding: 14px 20px;
+      display: flex; flex-direction: column; gap: 8px;
+      max-width: 290px;
+    }
+    #howto .row { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+    #howto .icon { font-size: 20px; width: 28px; text-align: center; }
+    #playBtn {
+      background: var(--accent); color: #fff; border: none;
+      border-radius: 16px; font-family: 'Nunito', sans-serif;
+      font-size: 20px; font-weight: 900; padding: 16px 48px;
+      cursor: pointer; letter-spacing: .5px;
+      box-shadow: 0 4px 24px #e9456066;
+      transition: transform .15s, box-shadow .15s;
+    }
+    #playBtn:active { transform: scale(.95); box-shadow: none; }
+
+    /* Toast */
+    #toast {
+      position: absolute; top: 50%; left: 50%;
+      transform: translate(-50%, -50%) scale(.8);
+      font-size: 52px; font-weight: 900;
+      opacity: 0; pointer-events: none; z-index: 9;
+    }
+    #toast.show { animation: toastAnim .5s ease forwards; }
+    @keyframes toastAnim {
+      0%   { opacity: 1; transform: translate(-50%,-50%) scale(1); }
+      70%  { opacity: 1; transform: translate(-50%,-80%) scale(1.2); }
+      100% { opacity: 0; transform: translate(-50%,-100%) scale(1); }
+    }
+
+    /* Combo */
+    #combo {
+      position: absolute; top: 10px; right: 12px;
+      font-size: 13px; font-weight: 900;
+      background: var(--yellow); color: #1a1a2e;
+      padding: 4px 10px; border-radius: 999px;
+      opacity: 0; transition: opacity .3s; z-index: 8;
+    }
+    #combo.visible { opacity: 1; }
+  </style>
+</head>
+<body>
+<div id="app">
+
+  <!-- HUD -->
+  <div id="hud">
+    <div class="stat">
+      <div class="label">分數</div>
+      <div class="value" id="scoreDisplay">0</div>
+    </div>
+    <div class="stat" style="flex:1;align-items:center">
+      <div class="label">答案</div>
+      <div class="value" id="hudTarget" style="color:var(--yellow)">—</div>
+    </div>
+    <div class="stat">
+      <div class="label">命</div>
+      <div id="mistakesDisplay">
+        <span class="heart" id="h0">❤️</span>
+        <span class="heart" id="h1">❤️</span>
+        <span class="heart" id="h2">❤️</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Question bar -->
+  <div id="questionBar">
+    <div id="questionTop">
+      <div class="fruit-group">
+        <div class="fruit-icons" id="leftFruits"></div>
+        <div class="fruit-count" id="leftCount"></div>
+      </div>
+      <div class="plus-sign">＋</div>
+      <div class="fruit-group">
+        <div class="fruit-icons" id="rightFruits"></div>
+        <div class="fruit-count" id="rightCount"></div>
+      </div>
+      <div class="plus-sign">=</div>
+      <div style="font-size:38px;font-weight:900;color:var(--yellow);min-width:40px;text-align:center">？</div>
+    </div>
+    <div id="questionBottom">
+      <div id="questionText">是幾顆？</div>
+      <button id="speakBtn" onclick="speakTarget()">🔊 再說一次</button>
+    </div>
+  </div>
+
+  <!-- Keyboard hint -->
+  <div id="keyHint">
+    <kbd style="background:#ffffff18;border-radius:5px;padding:2px 8px;font-size:12px">◀</kbd>
+    <span>鍵盤左右鍵移動</span>
+    <kbd style="background:#ffffff18;border-radius:5px;padding:2px 8px;font-size:12px">▶</kbd>
+  </div>
+
+  <!-- Game canvas -->
+  <div id="canvasWrap">
+    <canvas id="gameCanvas"></canvas>
+    <div id="toast"></div>
+    <div id="combo"></div>
+
+    <!-- Overlay -->
+    <div id="overlay">
+      <h2 id="overlayTitle">賽車中班</h2>
+      <div class="big-score" id="finalScore" style="display:none"></div>
+
+      <div id="howto">
+        <div class="row"><span class="icon">🍎</span><span>上方顯示兩組水果</span></div>
+        <div class="row"><span class="icon">🔊</span><span>遊戲會<b>說出題目</b></span></div>
+        <div class="row"><span class="icon">👆</span><span>滑動左右移動車子</span></div>
+        <div class="row"><span class="icon">✅</span><span>撞上<b>正確的數字</b>得分</span></div>
+        <div class="row"><span class="icon">❌</span><span>撞錯或漏掉 -1 命</span></div>
+        <div class="row"><span class="icon">🏆</span><span>得 <b>10 分</b>過關！</span></div>
+      </div>
+
+      <div class="sub" id="overlayMsg"></div>
+      <button id="playBtn">開始遊戲</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx    = canvas.getContext('2d');
+const wrap   = document.getElementById('canvasWrap');
+
+function resizeCanvas() {
+  canvas.width  = wrap.clientWidth;
+  canvas.height = wrap.clientHeight;
+}
+resizeCanvas();
+window.addEventListener('resize', resizeCanvas);
+
+// ── Fruits ──
+const FRUITS = [
+  { emoji: '🍎', name: '蘋果', unit: '顆' },
+  { emoji: '🍊', name: '橘子', unit: '顆' },
+  { emoji: '🍇', name: '葡萄', unit: '串' },
+  { emoji: '🍌', name: '香蕉', unit: '根' },
+  { emoji: '🍓', name: '草莓', unit: '顆' },
+  { emoji: '🍑', name: '水蜜桃', unit: '顆' },
+
+];
+
+// ── State ──
+let score, mistakes, combo, gameRunning, animId;
+let car, cards, particles, roadOffset, framesSinceSpawn;
+let question; // { fruit, left, right, answer }
+
+// ── UI refs ──
+const scoreEl      = document.getElementById('scoreDisplay');
+const heartsEl     = [document.getElementById('h0'), document.getElementById('h1'), document.getElementById('h2')];
+const hudTargetEl  = document.getElementById('hudTarget');
+const leftFruitsEl = document.getElementById('leftFruits');
+const rightFruitsEl= document.getElementById('rightFruits');
+const leftCountEl  = document.getElementById('leftCount');
+const rightCountEl = document.getElementById('rightCount');
+const questionTextEl = document.getElementById('questionText');
+const overlay      = document.getElementById('overlay');
+const overlayTitle = document.getElementById('overlayTitle');
+const finalScoreEl = document.getElementById('finalScore');
+const overlayMsg   = document.getElementById('overlayMsg');
+const howtoEl      = document.getElementById('howto');
+const playBtn      = document.getElementById('playBtn');
+const toastEl      = document.getElementById('toast');
+const comboEl      = document.getElementById('combo');
+
+function rand(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+function randInt(min, max) { return Math.floor(Math.random() * (max - min + 1)) + min; }
+
+// ── Generate question ──
+function newQuestion() {
+  const fruit = rand(FRUITS);
+  const left  = randInt(1, 7);
+  const right = randInt(1, Math.min(7, 8 - left));
+  return { fruit, left, right, answer: left + right };
+}
+
+// ── Update question UI ──
+function updateQuestionUI() {
+  const { fruit, left, right, answer } = question;
+  // build emoji rows (max 4 per row)
+  function buildEmoji(n, emoji) {
+    let s = '';
+    for (let i = 0; i < n; i++) {
+      s += emoji;
+      if (i === 3 && n > 4) s += '\n';
+    }
+    return s;
+  }
+  leftFruitsEl.textContent  = buildEmoji(left,  fruit.emoji);
+  rightFruitsEl.textContent = buildEmoji(right, fruit.emoji);
+  const u = fruit.unit || '顆';
+  leftCountEl.textContent   = left + ' ' + u;
+  rightCountEl.textContent  = right + ' ' + u;
+  questionTextEl.textContent = left + ' ' + u + '＋' + right + ' ' + u + ' = ？';
+  hudTargetEl.textContent   = answer;
+}
+
+// ── Speech ──
+function speakTarget() {
+  if (!window.speechSynthesis) return;
+  window.speechSynthesis.cancel();
+  const { fruit, left, right } = question;
+  const unit = fruit.unit || '顆';
+  const text = left + unit + fruit.name + '和' + right + unit + fruit.name + '，是幾' + unit + '？';
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang  = 'zh-TW'; u.rate = 0.82; u.pitch = 1.2;
+  window.speechSynthesis.speak(u);
+}
+
+function updateHUD() {
+  scoreEl.textContent = score;
+  heartsEl.forEach((h, i) => h.classList.toggle('lost', i >= (3 - mistakes)));
+}
+
+// ── Init ──
+function initGame() {
+  score = 0; mistakes = 0; combo = 0;
+  cards = []; particles = []; roadOffset = 0; framesSinceSpawn = 0;
+  car = { lane: 1 };
+  question = newQuestion();
+  updateQuestionUI(); updateHUD();
+  spawnCard();
+  gameRunning = true;
+  overlay.style.display = 'none';
+  cancelAnimationFrame(animId);
+  loop();
+  speakTarget();
+}
+
+// ── Spawn card ──
+// Cards show numbers 1–8; answer card guaranteed to appear sometimes
+function spawnCard() {
+  const forceAnswer = Math.random() < 0.45;
+  const num  = forceAnswer ? question.answer : randInt(1, 8);
+  const lane = Math.floor(Math.random() * 3);
+  const speed = Math.max(1.8, 1.6 + score * 0.06);
+  // pick a cheerful colour per number
+  const numColors = ['#FF4040','#FF8C00','#FFD60A','#34C759','#4A90E2','#9B59B6','#e94560','#00CED1'];
+  const color = numColors[(num - 1) % numColors.length];
+  cards.push({ lane, num, color, y: -90, speed });
+  framesSinceSpawn = 0;
+}
+
+// ── Particles ──
+function spawnParticles(x, y, color, count) {
+  count = count || 14;
+  for (let i = 0; i < count; i++) {
+    const angle = (Math.PI * 2 * i) / count + Math.random() * 0.5;
+    const sp    = 2 + Math.random() * 4;
+    particles.push({
+      x, y,
+      vx: Math.cos(angle) * sp, vy: Math.sin(angle) * sp - 2,
+      life: 1, decay: 0.04 + Math.random() * 0.02,
+      r: 5 + Math.random() * 4, color,
+    });
+  }
+}
+
+// ── Draw car ──
+function safeArc(c, x, y, r, a0, a1) { if (r > 0) { c.beginPath(); c.arc(x, y, r, a0, a1); } }
+function safeEllipse(c, x, y, rx, ry) { if (rx > 0 && ry > 0) { c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); } }
+
+function drawCar(carX, carY, carW, carH) {
+  if (carW <= 0 || carH <= 0) return;
+  const bx = carX - carW / 2, by = carY;
+  ctx.save();
+  ctx.fillStyle = '#00000040';
+  safeEllipse(ctx, carX, by + carH / 2 + 8, carW * 0.44, carH * 0.13); ctx.fill();
+  const ww = Math.max(1, carW * 0.22), wh = Math.max(1, carH * 0.22);
+  [[bx-ww+3, by+carH*0.08],[bx+carW-3, by+carH*0.08],[bx-ww+3, by+carH*0.70],[bx+carW-3, by+carH*0.70]].forEach(([wx,wy]) => {
+    ctx.fillStyle='#1a1a1a'; ctx.beginPath(); ctx.roundRect(wx,wy,ww,wh,4); ctx.fill();
+    ctx.fillStyle='#555';    ctx.beginPath(); ctx.roundRect(wx+2,wy+2,Math.max(0,ww-4),Math.max(0,wh-4),3); ctx.fill();
+  });
+  ctx.fillStyle = '#4A90E2'; ctx.beginPath(); ctx.roundRect(bx,by,carW,carH,14); ctx.fill();
+  ctx.save(); ctx.beginPath(); ctx.roundRect(bx,by,carW,carH,14); ctx.clip();
+  ctx.fillStyle='#2A60AA'; ctx.fillRect(bx, by+carH*0.42, carW, carH*0.16); ctx.restore();
+  ctx.globalAlpha=0.85; ctx.fillStyle='#A8D8FF';
+  ctx.beginPath(); ctx.roundRect(bx+carW*0.12, by+carH*0.07, carW*0.76, carH*0.26, 8); ctx.fill();
+  ctx.globalAlpha=1;
+  ctx.fillStyle='#FFFAAA'; ctx.shadowColor='#FFEE88'; ctx.shadowBlur=10;
+  safeArc(ctx, bx+carW*0.22, by+carH*0.10, carW*0.09, 0, Math.PI*2); ctx.fill();
+  safeArc(ctx, bx+carW*0.78, by+carH*0.10, carW*0.09, 0, Math.PI*2); ctx.fill();
+  ctx.shadowBlur=0;
+  ctx.fillStyle='#fff'; safeArc(ctx, bx+carW*0.30, by+carH*0.20, carW*0.13, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle='#1a1aee'; safeArc(ctx, bx+carW*0.30, by+carH*0.21, carW*0.08, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle='#000'; safeArc(ctx, bx+carW*0.30, by+carH*0.21, carW*0.045, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle='#fff'; safeArc(ctx, bx+carW*0.27, by+carH*0.185, carW*0.025, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle='#fff'; safeArc(ctx, bx+carW*0.70, by+carH*0.20, carW*0.13, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle='#1a1aee'; safeArc(ctx, bx+carW*0.70, by+carH*0.21, carW*0.08, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle='#000'; safeArc(ctx, bx+carW*0.70, by+carH*0.21, carW*0.045, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle='#fff'; safeArc(ctx, bx+carW*0.67, by+carH*0.185, carW*0.025, 0, Math.PI*2); ctx.fill();
+  const smileR = carW * 0.18;
+  if (smileR > 0) {
+    ctx.strokeStyle='#2A60AA'; ctx.lineWidth=2.5; ctx.lineCap='round';
+    ctx.beginPath(); ctx.arc(carX, by+carH*0.285, smileR, 0.2, Math.PI-0.2); ctx.stroke();
+  }
+  ctx.globalAlpha=0.28; ctx.fillStyle='#FF8888';
+  safeEllipse(ctx, bx+carW*0.18, by+carH*0.275, carW*0.10, carH*0.04); ctx.fill();
+  safeEllipse(ctx, bx+carW*0.82, by+carH*0.275, carW*0.10, carH*0.04); ctx.fill();
+  ctx.globalAlpha=1;
+  ctx.restore();
+}
+
+// ── Draw number card ──
+function drawNumberCard(cx, cy, csize, num, color) {
+  if (csize <= 0) return;
+  // shadow
+  ctx.fillStyle = '#00000035';
+  ctx.beginPath(); ctx.roundRect(cx-csize/2+4, cy-csize/2+4, csize, csize, 18); ctx.fill();
+  // body
+  ctx.fillStyle = color + '33';
+  ctx.beginPath(); ctx.roundRect(cx-csize/2, cy-csize/2, csize, csize, 18); ctx.fill();
+  // border
+  ctx.strokeStyle = color; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.roundRect(cx-csize/2, cy-csize/2, csize, csize, 18); ctx.stroke();
+  // big number
+  ctx.fillStyle = '#fff';
+  ctx.font = `900 ${Math.floor(csize * 0.58)}px Nunito, sans-serif`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(num, cx, cy);
+}
+
+// ── Main loop ──
+function loop() {
+  if (!gameRunning) return;
+  animId = requestAnimationFrame(loop);
+
+  const W = canvas.width, H = canvas.height;
+  if (W <= 0 || H <= 0) return;
+
+  const margin = W * 0.15;
+  const roadW  = W - margin * 2;
+  const laneW  = roadW / 3;
+  const carW   = Math.max(20, laneW * 0.52);
+  const carH   = Math.max(30, carW * 1.5);
+  const carX   = margin + car.lane * laneW + laneW / 2;
+  const carY   = H - carH - 24;
+
+  // background
+  ctx.fillStyle = '#252540'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#1a2e1a';
+  ctx.fillRect(0, 0, margin, H);
+  ctx.fillRect(W-margin, 0, margin, H);
+  ctx.fillStyle = '#2a2a45'; ctx.fillRect(margin, 0, roadW, H);
+
+  // road dashes
+  roadOffset = (roadOffset + 3) % 80;
+  ctx.strokeStyle = '#ffffff18'; ctx.lineWidth = 3;
+  ctx.setLineDash([40, 40]); ctx.lineDashOffset = -roadOffset;
+  for (let l = 1; l < 3; l++) {
+    ctx.beginPath(); ctx.moveTo(margin + l*laneW, 0); ctx.lineTo(margin + l*laneW, H); ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  ctx.strokeStyle = '#ffffff50'; ctx.lineWidth = 5;
+  ctx.beginPath(); ctx.moveTo(margin,0); ctx.lineTo(margin,H); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(W-margin,0); ctx.lineTo(W-margin,H); ctx.stroke();
+
+  // spawn
+  framesSinceSpawn++;
+  const maxCards = score < 4 ? 2 : 3;
+  const spawnGap = Math.max(65, 115 - score * 3);
+  if (cards.length < maxCards && framesSinceSpawn > spawnGap) spawnCard();
+
+  // draw cards
+  const csize = Math.max(1, laneW * 0.75);
+  cards.forEach(card => {
+    card.y += card.speed;
+    const cx = margin + card.lane * laneW + laneW / 2;
+    drawNumberCard(cx, card.y + csize/2, csize, card.num, card.color);
+  });
+
+  // draw car
+  drawCar(carX, carY, carW, carH);
+
+  // collision
+  cards = cards.filter(card => {
+    const cx = margin + card.lane * laneW + laneW / 2;
+    const isAnswer = card.num === question.answer;
+
+    if (card.y > H + 10) {
+      if (isAnswer) {
+        mistakes++; combo = 0;
+        updateHUD(); updateCombo();
+        showToast('💨', cx, H * 0.5);
+        sfxMiss(); checkGameOver();
+        if (gameRunning) { question = newQuestion(); updateQuestionUI(); spawnCard(); speakTarget(); }
+      }
+      return false;
+    }
+
+    if (card.lane === car.lane) {
+      const cardBottom = card.y + csize;
+      if (cardBottom >= carY && card.y <= carY + carH) {
+        const hitX = cx, hitY = card.y + csize/2;
+        if (isAnswer) {
+          combo++;
+          score += combo > 2 ? 2 : 1;
+          updateHUD(); updateCombo();
+          spawnParticles(hitX, hitY, card.color, 22);
+          showToast('✓', hitX, hitY);
+          sfxCorrect();
+          if (score >= 10) { endGame(true); return false; }
+          question = newQuestion(); updateQuestionUI(); speakTarget();
+        } else {
+          mistakes++; combo = 0;
+          updateHUD(); updateCombo();
+          spawnParticles(hitX, hitY, '#FF3B30', 14);
+          showToast('✗', hitX, hitY);
+          sfxWrong(); checkGameOver();
+        }
+        if (gameRunning) spawnCard();
+        return false;
+      }
+    }
+    return true;
+  });
+
+  // particles
+  particles = particles.filter(p => {
+    p.x += p.vx; p.y += p.vy; p.vy += 0.15; p.life -= p.decay;
+    ctx.globalAlpha = p.life; ctx.fillStyle = p.color;
+    const pr = p.r * p.life;
+    if (pr <= 0) return false;
+    ctx.beginPath(); ctx.arc(p.x, p.y, pr, 0, Math.PI*2); ctx.fill();
+    ctx.globalAlpha = 1;
+    return p.life > 0;
+  });
+}
+
+function checkGameOver() { if (mistakes >= 3) endGame(false); }
+
+function endGame(win) {
+  gameRunning = false;
+  setTimeout(() => win ? sfxWin() : sfxLose(), 80);
+  overlay.style.display = 'flex';
+  howtoEl.style.display = 'none';
+  overlayTitle.textContent = win ? '🎉 過關！' : '遊戲結束';
+  finalScoreEl.style.display = 'block';
+  finalScoreEl.textContent = score;
+  overlayMsg.textContent = win ? '太棒了！你會加法了！' : '差一點點，再試一次！';
+  playBtn.textContent = '再玩一次';
+}
+
+// Toast
+let toastTimeout;
+function showToast(text, x, y) {
+  clearTimeout(toastTimeout);
+  toastEl.textContent = text;
+  toastEl.style.left = x + 'px'; toastEl.style.top = y + 'px';
+  toastEl.classList.remove('show'); void toastEl.offsetWidth; toastEl.classList.add('show');
+  toastTimeout = setTimeout(() => toastEl.classList.remove('show'), 600);
+}
+
+// Combo
+function updateCombo() {
+  if (combo >= 2) { comboEl.textContent = '🔥 x' + combo + ' 連擊'; comboEl.classList.add('visible'); }
+  else comboEl.classList.remove('visible');
+}
+
+// Touch
+let touchStartX = 0, touchMoved = false;
+canvas.addEventListener('touchstart', e => {
+  e.preventDefault(); touchStartX = e.touches[0].clientX; touchMoved = false;
+}, { passive: false });
+canvas.addEventListener('touchmove', e => {
+  e.preventDefault(); if (!gameRunning) return;
+  const dx = e.touches[0].clientX - touchStartX;
+  if (Math.abs(dx) > 22) {
+    touchMoved = true;
+    if (dx > 0 && car.lane < 2) { car.lane++; touchStartX = e.touches[0].clientX; }
+    if (dx < 0 && car.lane > 0) { car.lane--; touchStartX = e.touches[0].clientX; }
+  }
+}, { passive: false });
+canvas.addEventListener('touchend', e => {
+  e.preventDefault(); if (!gameRunning || touchMoved) return;
+  const rect = canvas.getBoundingClientRect();
+  car.lane = Math.min(2, Math.floor((e.changedTouches[0].clientX - rect.left) / (canvas.width / 3)));
+}, { passive: false });
+
+// Keyboard
+document.addEventListener('keydown', e => {
+  if (!gameRunning) return;
+  if (e.key === 'ArrowLeft'  || e.key === 'a') { if (car.lane > 0) car.lane--; e.preventDefault(); }
+  if (e.key === 'ArrowRight' || e.key === 'd') { if (car.lane < 2) car.lane++; e.preventDefault(); }
+});
+
+// Audio
+const AudioCtx = window.AudioContext || window.webkitAudioContext;
+let actx = null;
+function getACtx() { if (!actx) actx = new AudioCtx(); return actx; }
+function playTone({ freq, freq2, type='sine', duration=0.2, gain=0.22, attack=0.008, decay=0.18, delay=0 }) {
+  const ac=getACtx(), osc=ac.createOscillator(), env=ac.createGain(), now=ac.currentTime+delay;
+  osc.type=type; osc.frequency.setValueAtTime(freq,now);
+  if(freq2) osc.frequency.exponentialRampToValueAtTime(freq2,now+duration);
+  env.gain.setValueAtTime(0,now); env.gain.linearRampToValueAtTime(gain,now+attack);
+  env.gain.exponentialRampToValueAtTime(0.001,now+attack+decay);
+  osc.connect(env); env.connect(ac.destination); osc.start(now); osc.stop(now+duration+0.05);
+}
+function sfxCorrect() { [523,659,784].forEach((f,i)=>playTone({freq:f,type:'triangle',gain:.16,attack:.005,decay:.2,duration:.22,delay:i*.055})); }
+function sfxCombo()   { playTone({freq:1047,freq2:1319,type:'sine',gain:.13,attack:.005,decay:.28,duration:.3}); }
+function sfxWrong()   { playTone({freq:220,freq2:140,type:'sawtooth',gain:.10,attack:.005,decay:.2,duration:.24}); }
+function sfxMiss()    { playTone({freq:420,freq2:260,type:'sine',gain:.09,attack:.01,decay:.28,duration:.32}); }
+function sfxWin()     { [523,659,784,1047].forEach((f,i)=>playTone({freq:f,type:'triangle',gain:.17,attack:.005,decay:.38,duration:.42,delay:i*.1})); }
+function sfxLose()    { playTone({freq:330,freq2:220,type:'triangle',gain:.14,attack:.01,decay:.42,duration:.46}); playTone({freq:220,freq2:140,type:'triangle',gain:.11,attack:.01,decay:.52,duration:.52,delay:.38}); }
+
+// roundRect polyfill
+if (!CanvasRenderingContext2D.prototype.roundRect) {
+  CanvasRenderingContext2D.prototype.roundRect = function(x,y,w,h,r) {
+    const rad = typeof r==='number'?[r,r,r,r]:r;
+    this.moveTo(x+rad[0],y); this.lineTo(x+w-rad[1],y); this.quadraticCurveTo(x+w,y,x+w,y+rad[1]);
+    this.lineTo(x+w,y+h-rad[2]); this.quadraticCurveTo(x+w,y+h,x+w-rad[2],y+h);
+    this.lineTo(x+rad[3],y+h); this.quadraticCurveTo(x,y+h,x,y+h-rad[3]);
+    this.lineTo(x,y+rad[0]); this.quadraticCurveTo(x,y,x+rad[0],y);
+    this.closePath(); return this;
+  };
+}
+
+playBtn.addEventListener('click', initGame);
+</script>
+</body>
+</html>
